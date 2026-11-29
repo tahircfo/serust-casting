@@ -11,6 +11,17 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.7 }
-      - run: gradle assembleDebug --no-daemon
+      - name: Build
+        run: |
+          set +e
+          gradle assembleDebug --no-daemon --console=plain > build.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            msg=$(grep -E -A4 "^e: |What went wrong|error:" build.log | head -40)
+            [ -z "$msg" ] && msg=$(tail -30 build.log)
+            msg=$(printf '%s' "$msg" | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
+            echo "::error title=Build error details::$msg"
+          fi
+          exit $code
       - uses: actions/upload-artifact@v4
         with: { name: SERUST-CASTING-apk, path: app/build/outputs/apk/debug/*.apk }
